@@ -1,0 +1,83 @@
+/* ==========================================
+   EDITABLE TIMER COMPONENT
+   ========================================== */
+
+.timer-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.timer-wrapper {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  margin: 30px 0;
+}
+
+.timer-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.5rem;
+  font-weight: 800;
+  font-family: "Courier New", Courier, monospace;
+  color: var(--accent-primary);
+  text-shadow: 0 0 20px var(--accent-glow);
+  margin-bottom: 10px;
+}
+
+/* The Editable Minutes Input */
+.timer-input {
+  background: transparent;
+  border: none;
+  border-bottom: 3px dashed rgba(139, 92, 246, 0.4);
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  width: 2.2ch; /* Perfectly fits 2 or 3 numbers */
+  text-align: right;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  transition: border-color 0.2s;
+}
+
+.timer-input:focus,
+.timer-input:hover {
+  border-bottom-color: var(--accent-primary);
+}
+
+/* Hides the up/down arrows in the number input for a cleaner look */
+.timer-input::-webkit-outer-spin-button,
+.timer-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.timer-input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.colon {
+  margin: 0 4px 0 2px;
+}
+
+.timer-status {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.7;
+}
+
+.timer-controls {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.timer-controls .btn {
+  flex: 1; /* Buttons share equal space */
+}

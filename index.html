@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/timer.css" />
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Study Game Dashboard</title>
+    <body>
+      <align>
+        <center>
+          
+          <div class="dashboard-container">
+  
+            <header class="top-bar">
+              <div class="top-brand">
+                <h1>Study Levelling</h1>
+                <p class="title-badge">Welcome to conquer your studies!</p>
+              </div>        
+<!--
+              <div class="top-progress">
+                <div class="level-indicator">
+                  <span class="lbl">LVL</span>
+                  <span class="num">1</span>
+                </div>
+              
+                <div class="xp-wrapper">
+                  <div class="xp-labels">
+                    <span class="xp-title">Current Progress</span>
+                    <span class="xp-numbers">75 / 100 XP</span>
+                  </div>
+                
+                  <div class="xp-track">
+                     Hardcoded to 75% for visual testing 
+                    <div class="xp-fill" style="width: 75%"></div>
+                  </div>
+                </div>
+              </div>
+            -->
+            </header>
+
+            <!-- MAIN LAYOUT: 3-Column Grid -->
+            <main class="game-grid">
+              <!-- COLUMN 1: Character & Avatar Space 
+              <section class="panel character-panel">
+                <div class="panel-header">
+                  <h2>Character</h2>
+                </div>
+              -->
+                <!-- Avatar Space -->
+                <!-- Avatar Image 
+                <div class="avatar-container">
+                  <img src="assets/avatar.png" class="character-avatar" />
+                </div>
+              -->
+                <div class="character-stats">
+                  <div class="stat-row">
+                    <span>Daily Streak</span>
+                    <span class="highlight"> 0 Days</span>
+                  </div>
+                  <div class="stat-row">
+                    <span>Gold Coins</span>
+                    <span class="highlight">0</span>
+                  </div>
+                </div>
+              </section>
+
+              <!-- COLUMN 2: Editable Focus Timer -->
+              <section class="panel timer-panel">
+                <div class="panel-header">
+                  <h2>Focus Session</h2>
+                </div>
+
+                <div class="timer-wrapper">
+                  <div class="timer-display">
+                    <input
+                      type="number"
+                      class="timer-input"
+                      id="timer-mins"
+                      value="00"
+                      min="1"
+                      max="180"
+                    />
+                    <span class="colon">:</span>
+                    <span class="seconds">00</span>
+                  </div>
+                  <p class="timer-status">Enter minutes or load a quest</p>
+                </div>
+
+                <div class="timer-controls">
+                  <button class="btn primary">Start Focus</button>
+                  <button class="btn secondary" disabled>Pause</button>
+                  <button class="btn danger">Reset</button>
+                </div>
+              </section>
+
+              <!-- COLUMN 3: Task & Quest Board -->
+              <section class="panel quests-panel">
+                <div class="panel-header">
+                  <h2>Quest Board</h2>
+                </div>
+
+
+                <form class="quest-creator">
+                  <input
+                    type="text"
+                    class="input-main"
+                    placeholder="Quest Title"
+                  />
+                  <div class="form-row">
+                    <select class="input-sub">
+                      <option value="easy">Easy</option>
+                      <option value="medium" selected>Medium</option>
+                      <option value="hard">Hard</option>
+                      <option value="epic">Epic</option>
+                    </select>
+                    <input
+                      type="number"
+                      class="input-sub"
+                      placeholder="Minutes"
+                    />
+                  </div>
+                  <button type="button" class="btn action">Create Quest</button>
+                </form>
+                <div class="quest-list">
+
+              </section>
+            </main>
+          </div>
+        </center>
+      </align>
+    <script src="js/core/engine.js" defer></script>
+    <script src="js/core/storage.js" defer></script>
+    <script src="js/components/tasks.js" defer></script>
+    <script src="js/components/timer.js" defer></script>
+    <script src="js/app.js" defer></script>
+    </body>
+  </head>
+</html>
