@@ -1,83 +1,374 @@
-/* ==========================================
-   EDITABLE TIMER COMPONENT
-   ========================================== */
+/* ==========================================================================
+   StudyQuest — Timer Workspace & Technique Controls (css/timer.css)
+   ========================================================================== */
 
-.timer-panel {
+.timer-workspace {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-subtle);
+  overflow: hidden;
+}
+
+/* Technique Selector Bar */
+.technique-bar {
+  display: flex;
+  border-bottom: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.technique-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.technique-tab {
+  flex: 1 0 auto;
+  padding: 13px 16px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  border-bottom: 2px solid transparent;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.technique-tab:hover {
+  color: var(--ink-primary);
+  background-color: rgba(251, 249, 245, 0.55);
+}
+
+.technique-tab.is-active {
+  background-color: var(--bg-surface);
+  color: var(--accent-focus);
+  font-weight: 700;
+  border-bottom-color: var(--accent-focus);
+}
+
+.technique-desc {
+  padding: 11px 28px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  border-bottom: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+}
+
+/* Custom Timer Configuration Bar */
+.custom-config {
+  padding: 16px 28px;
+  background-color: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-hairline);
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
 
-.timer-wrapper {
-  flex-grow: 1;
+.custom-config-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.custom-config-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Main Timer Stage */
+.timer-stage {
+  padding: 32px 28px 34px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  margin: 30px 0;
+  gap: 24px;
+  transition: background-color 240ms ease;
 }
 
-.timer-display {
+.timer-stage[data-phase="break"],
+.timer-stage[data-phase="long-break"],
+.timer-stage[data-phase="suggestion"] {
+  background-color: #faf5f0;
+}
+
+.timer-status-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 5.5rem;
-  font-weight: 800;
-  font-family: "Courier New", Courier, monospace;
-  color: var(--accent-primary);
-  text-shadow: 0 0 20px var(--accent-glow);
-  margin-bottom: 10px;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-/* The Editable Minutes Input */
-.timer-input {
-  background: transparent;
-  border: none;
-  border-bottom: 3px dashed rgba(139, 92, 246, 0.4);
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: inherit;
-  width: 2.2ch; /* Perfectly fits 2 or 3 numbers */
-  text-align: right;
-  outline: none;
-  padding: 0;
-  margin: 0;
-  transition: border-color 0.2s;
-}
-
-.timer-input:focus,
-.timer-input:hover {
-  border-bottom-color: var(--accent-primary);
-}
-
-/* Hides the up/down arrows in the number input for a cleaner look */
-.timer-input::-webkit-outer-spin-button,
-.timer-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.timer-input[type="number"] {
-  -moz-appearance: textfield;
-}
-
-.colon {
-  margin: 0 4px 0 2px;
-}
-
-.timer-status {
-  color: var(--text-muted);
-  font-size: 0.9rem;
+.phase-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 1px;
-  opacity: 0.7;
+  letter-spacing: 0.08em;
+  color: var(--accent-focus);
 }
 
+.phase-indicator::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.timer-stage[data-running="true"] .phase-indicator::before {
+  animation: phase-pulse 2.2s ease-in-out infinite;
+}
+
+.timer-stage[data-phase="break"] .phase-indicator,
+.timer-stage[data-phase="long-break"] .phase-indicator,
+.timer-stage[data-phase="suggestion"] .phase-indicator {
+  color: var(--accent-break);
+}
+
+@keyframes phase-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Round / Cycle Indicator */
+.round-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.round-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.round-pip {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1.5px solid var(--border-strong);
+  background-color: transparent;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.round-pip.is-done {
+  background-color: var(--accent-focus);
+  border-color: var(--accent-focus);
+}
+
+.round-pip.is-current {
+  border-color: var(--accent-focus);
+  background-color: var(--accent-focus-soft);
+}
+
+/* Active Linked Quest Strip */
+.active-quest-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+
+.active-quest-label {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.active-quest-title {
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.active-quest-title.is-unlinked {
+  color: var(--ink-secondary);
+  font-weight: 500;
+}
+
+.multiplier-badge {
+  margin-left: auto;
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background-color: var(--accent-focus-soft);
+  color: var(--accent-focus);
+}
+
+/* Clock Readout */
+.timer-clock-wrap {
+  padding: 18px 0 8px;
+  text-align: center;
+}
+
+.timer-digits {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(3.75rem, 9vw, 6.2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--ink-primary);
+  user-select: none;
+}
+
+.timer-stage[data-phase="break"] .timer-digits,
+.timer-stage[data-phase="long-break"] .timer-digits {
+  color: var(--accent-break);
+}
+
+/* Progress Bar & Up Next */
+.timer-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timer-progress-track {
+  width: 100%;
+  height: 6px;
+  background-color: var(--bg-subtle);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.timer-progress-fill {
+  height: 100%;
+  width: 0%;
+  background-color: var(--accent-focus);
+  transition:
+    width 240ms linear,
+    background-color 240ms ease;
+}
+
+.timer-stage[data-phase="break"] .timer-progress-fill,
+.timer-stage[data-phase="long-break"] .timer-progress-fill {
+  background-color: var(--accent-break);
+}
+
+.timer-next-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+}
+
+.auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--ink-secondary);
+}
+
+.auto-toggle input {
+  accent-color: var(--accent-focus);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* Flowtime Break Suggestion */
+.flowtime-suggestion {
+  padding: 16px;
+  background-color: var(--accent-break-soft);
+  border: 1px solid #dfb69d;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.flowtime-suggestion-text {
+  font-size: 0.9rem;
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.flowtime-suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Controls Row */
 .timer-controls {
   display: flex;
-  gap: 12px;
-  width: 100%;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
 }
 
-.timer-controls .btn {
-  flex: 1; /* Buttons share equal space */
+.timer-controls .btn--primary {
+  min-width: 156px;
+}
+
+.timer-stage[data-phase="break"] .timer-controls .btn--primary,
+.timer-stage[data-phase="long-break"] .timer-controls .btn--primary,
+.timer-stage[data-phase="suggestion"] .flowtime-suggestion .btn--primary {
+  background-color: var(--accent-break);
+}
+
+.timer-stage[data-phase="break"]
+  .timer-controls
+  .btn--primary:hover:not(:disabled),
+.timer-stage[data-phase="long-break"]
+  .timer-controls
+  .btn--primary:hover:not(:disabled),
+.timer-stage[data-phase="suggestion"]
+  .flowtime-suggestion
+  .btn--primary:hover:not(:disabled) {
+  background-color: var(--accent-break-hover);
+}
+
+@media (max-width: 640px) {
+  .technique-desc,
+  .custom-config,
+  .timer-stage {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .custom-config-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timer-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .timer-controls .btn--primary {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
 }

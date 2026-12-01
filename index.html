@@ -1,139 +1,701 @@
 <!doctype html>
 <html lang="en">
-  <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/timer.css" />
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Study Game Dashboard</title>
-    <body>
-      <align>
-        <center>
-          
-          <div class="dashboard-container">
-  
-            <header class="top-bar">
-              <div class="top-brand">
-                <h1>Study Levelling</h1>
-                <p class="title-badge">Welcome to conquer your studies!</p>
-              </div>        
+    <title>StudyQuest — Focused Study & Progression</title>
+    <link rel="stylesheet" href="css/main.css" />
+    <link rel="stylesheet" href="css/timer.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <!-- TOP BAR -->
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                <path
+                  d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
+                ></path>
+                <path d="M9 7h6"></path>
+                <path d="M9 11h4"></path>
+              </svg>
+            </span>
+            <span class="brand-name">StudyQuest</span>
+          </div>
 
-              <div class="top-progress">
-                <div class="level-indicator">
-                  <span class="lbl">LVL</span>
-                  <span class="num">1</span>
+          <nav class="primary-nav" aria-label="Main navigation">
+            <button
+              type="button"
+              id="nav-desk"
+              class="nav-btn is-active"
+              data-view="desk"
+              aria-current="page"
+            >
+              Study Desk
+            </button>
+            <button
+              type="button"
+              id="nav-wardrobe"
+              class="nav-btn"
+              data-view="wardrobe"
+            >
+              Wardrobe
+              <span
+                id="wardrobe-dot"
+                class="notify-dot"
+                hidden
+                aria-label="New cosmetics unlocked"
+              ></span>
+            </button>
+          </nav>
+
+          <div class="topbar-meta">
+            <div
+              class="header-progress"
+              aria-label="Player level and experience"
+            >
+              <div class="header-progress-top">
+                <span id="header-level" class="header-level">Lv. 1</span>
+                <span id="header-rank" class="header-rank">Apprentice</span>
+                <span id="header-exp-text" class="header-exp-text"
+                  >0 / 150 EXP</span
+                >
+              </div>
+              <div
+                class="exp-track exp-track--compact"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                id="header-exp-progressbar"
+              >
+                <div id="header-exp-fill" class="exp-fill"></div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="btn-sound-toggle"
+              class="icon-btn"
+              aria-pressed="true"
+              title="Toggle phase chime"
+            >
+              <svg
+                class="icon-sound-on"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+              </svg>
+              <svg
+                class="icon-sound-off"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                hidden
+              >
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+              </svg>
+              <span class="sr-only">Toggle sound notifications</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN WORKSPACE -->
+      <main class="main-content">
+        <!-- VIEW 1: STUDY DESK -->
+        <section id="view-desk" class="desk-layout" aria-label="Study Desk">
+          <!-- PRIMARY STAGE: STUDY TIMER -->
+          <div class="timer-column">
+            <section class="timer-workspace" aria-label="Study Timer">
+              <div
+                class="technique-bar"
+                role="tablist"
+                aria-label="Study techniques"
+                id="technique-tabs"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  class="technique-tab is-active"
+                  data-technique="pomodoro"
+                  aria-selected="true"
+                >
+                  Pomodoro
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="technique-tab"
+                  data-technique="52-17"
+                  aria-selected="false"
+                >
+                  52 / 17
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="technique-tab"
+                  data-technique="90-20"
+                  aria-selected="false"
+                >
+                  90 / 20
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="technique-tab"
+                  data-technique="flowtime"
+                  aria-selected="false"
+                >
+                  Flowtime
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="technique-tab"
+                  data-technique="custom"
+                  aria-selected="false"
+                >
+                  Custom
+                </button>
+              </div>
+
+              <p id="technique-desc" class="technique-desc">
+                25m focus, 5m short break, and a 15m long break after 4 rounds.
+              </p>
+
+              <!-- CUSTOM TIMER SETTINGS -->
+              <form
+                id="custom-timer-config"
+                class="custom-config"
+                hidden
+                novalidate
+              >
+                <div class="custom-config-grid">
+                  <label class="field-compact">
+                    <span>Focus (min)</span>
+                    <input
+                      type="number"
+                      id="custom-focus-mins"
+                      min="1"
+                      max="240"
+                      value="30"
+                      required
+                    />
+                  </label>
+                  <label class="field-compact">
+                    <span>Break (min)</span>
+                    <input
+                      type="number"
+                      id="custom-break-mins"
+                      min="1"
+                      max="60"
+                      value="10"
+                      required
+                    />
+                  </label>
+                  <label class="field-compact">
+                    <span>Long Break</span>
+                    <input
+                      type="number"
+                      id="custom-long-break-mins"
+                      min="0"
+                      max="90"
+                      value="20"
+                      required
+                    />
+                  </label>
+                  <label class="field-compact">
+                    <span>Rounds (0 = off)</span>
+                    <input
+                      type="number"
+                      id="custom-rounds"
+                      min="0"
+                      max="8"
+                      value="4"
+                      required
+                    />
+                  </label>
                 </div>
-              
-                <div class="xp-wrapper">
-                  <div class="xp-labels">
-                    <span class="xp-title">Current Progress</span>
-                    <span class="xp-numbers">75 / 100 XP</span>
+                <div class="custom-config-actions">
+                  <span
+                    id="custom-config-error"
+                    class="form-error"
+                    aria-live="polite"
+                  ></span>
+                  <button
+                    type="submit"
+                    id="btn-save-custom"
+                    class="btn btn--secondary btn--sm"
+                  >
+                    Save Preset
+                  </button>
+                </div>
+              </form>
+
+              <!-- TIMER CORE STAGE -->
+              <div id="timer-stage" class="timer-stage" data-phase="focus">
+                <div class="timer-status-row">
+                  <span id="timer-phase-label" class="phase-indicator"
+                    >Focus Session</span
+                  >
+                  <div
+                    id="timer-round-indicator"
+                    class="round-indicator"
+                    aria-live="polite"
+                  ></div>
+                </div>
+
+                <div class="active-quest-strip" id="timer-active-quest">
+                  <span class="active-quest-label">Focusing on:</span>
+                  <span
+                    id="active-quest-title"
+                    class="active-quest-title is-unlinked"
+                    >Open Study Session</span
+                  >
+                  <span id="active-quest-multiplier" class="multiplier-badge"
+                    >1.0x EXP</span
+                  >
+                  <button
+                    type="button"
+                    id="btn-unlink-quest"
+                    class="text-btn"
+                    hidden
+                  >
+                    Clear
+                  </button>
+                </div>
+
+                <div class="timer-clock-wrap">
+                  <div id="timer-digits" class="timer-digits" aria-live="off">
+                    25:00
                   </div>
-                
-                  <div class="xp-track">
-                     Hardcoded to 75% for visual testing 
-                    <div class="xp-fill" style="width: 75%"></div>
+                </div>
+
+                <div class="timer-progress-wrap">
+                  <div class="timer-progress-track">
+                    <div
+                      id="timer-progress-fill"
+                      class="timer-progress-fill"
+                    ></div>
                   </div>
+                  <div class="timer-next-row">
+                    <span id="timer-next-label" class="timer-next-label"
+                      >Up next: Short Break (5m)</span
+                    >
+                    <label class="auto-toggle">
+                      <input type="checkbox" id="toggle-auto-advance" />
+                      <span>Auto-advance phases</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- FLOWTIME BREAK SUGGESTION -->
+                <div
+                  id="flowtime-suggestion"
+                  class="flowtime-suggestion"
+                  hidden
+                >
+                  <p
+                    id="flowtime-suggestion-text"
+                    class="flowtime-suggestion-text"
+                  ></p>
+                  <div class="flowtime-suggestion-actions">
+                    <button
+                      type="button"
+                      id="btn-flow-start-break"
+                      class="btn btn--primary"
+                    >
+                      Start Suggested Break
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-flow-skip-break"
+                      class="btn btn--ghost"
+                    >
+                      Skip Break
+                    </button>
+                  </div>
+                </div>
+
+                <!-- TIMER CONTROLS -->
+                <div class="timer-controls">
+                  <button
+                    type="button"
+                    id="btn-timer-primary"
+                    class="btn btn--primary btn--lg"
+                  >
+                    Start Focus
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-timer-end"
+                    class="btn btn--secondary"
+                    disabled
+                  >
+                    End Session
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-timer-skip"
+                    class="btn btn--secondary"
+                    hidden
+                  >
+                    Skip Break
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-timer-reset"
+                    class="btn btn--ghost"
+                  >
+                    Reset
+                  </button>
                 </div>
               </div>
-            
-            </header>
+            </section>
+          </div>
 
-            <!-- MAIN LAYOUT: 3-Column Grid -->
-            <main class="game-grid">
-              COLUMN 1: Character & Avatar Space 
-              <section class="panel character-panel">
-                <div class="panel-header">
-                  <h2>Character</h2>
-                </div>
-              
-                <!-- Avatar Space -->
-                Avatar Image 
-                <div class="avatar-container">
-                  <img src="assets/avatar.png" class="character-avatar" />
-                </div>
-              
-                <div class="character-stats">
-                  <div class="stat-row">
-                    <span>Daily Streak</span>
-                    <span class="highlight"> 0 Days</span>
+          <!-- COMPANION RAIL: CHARACTER & QUESTS -->
+          <aside class="companion-rail" aria-label="Character and Study Quests">
+            <!-- CHARACTER SUMMARY -->
+            <section
+              class="character-summary"
+              aria-label="Character Progression"
+            >
+              <div class="character-summary-top">
+                <button
+                  type="button"
+                  id="desk-avatar-btn"
+                  class="avatar-frame avatar-frame--desk"
+                  title="Open Wardrobe"
+                >
+                  <div
+                    id="desk-avatar-stage"
+                    class="avatar-svg-host"
+                    aria-label="Your StudyQuest character"
+                  ></div>
+                </button>
+
+                <div class="character-summary-info">
+                  <div class="character-heading">
+                    <span id="desk-level-num" class="character-level"
+                      >Level 1</span
+                    >
+                    <h2 id="desk-rank-title" class="character-rank">
+                      Apprentice
+                    </h2>
                   </div>
-                  <div class="stat-row">
-                    <span>Gold Coins</span>
-                    <span class="highlight">0</span>
+                  <div class="character-exp-block">
+                    <div class="character-exp-row">
+                      <span id="desk-exp-detail">0 / 150 EXP</span>
+                      <span id="desk-total-exp" class="muted-text"
+                        >0 total</span
+                      >
+                    </div>
+                    <div class="exp-track">
+                      <div id="desk-exp-bar-fill" class="exp-fill"></div>
+                    </div>
                   </div>
-                </div>
-              </section>
-
-              <!-- COLUMN 2: Editable Focus Timer -->
-              <section class="panel timer-panel">
-                <div class="panel-header">
-                  <h2>Focus Session</h2>
-                </div>
-
-                <div class="timer-wrapper">
-                  <div class="timer-display">
-                    <input
-                      type="number"
-                      class="timer-input"
-                      id="timer-mins"
-                      value="00"
-                      min="1"
-                      max="180"
-                    />
-                    <span class="colon">:</span>
-                    <span class="seconds">00</span>
+                  <div class="character-foot">
+                    <span id="desk-total-focus" class="meta-stat"
+                      >0m studied</span
+                    >
+                    <span class="meta-sep" aria-hidden="true">&middot;</span>
+                    <span id="desk-unlock-count" class="meta-stat"
+                      >7 / 27 unlocked</span
+                    >
                   </div>
-                  <p class="timer-status">Enter minutes or load a quest</p>
+                  <button
+                    type="button"
+                    id="btn-open-wardrobe"
+                    class="btn btn--secondary btn--sm wardrobe-trigger"
+                  >
+                    Customize Character
+                  </button>
                 </div>
+              </div>
+            </section>
 
-                <div class="timer-controls">
-                  <button class="btn primary">Start Focus</button>
-                  <button class="btn secondary" disabled>Pause</button>
-                  <button class="btn danger">Reset</button>
+            <!-- QUESTS SECTION -->
+            <section class="quests-section" aria-label="Study Quests">
+              <div class="section-header">
+                <div>
+                  <h2 class="section-title">Study Quests</h2>
+                  <p class="section-subtitle">
+                    Select a quest to apply its EXP multiplier while studying.
+                  </p>
                 </div>
-              </section>
+                <button
+                  type="button"
+                  id="btn-toggle-quest-form"
+                  class="btn btn--secondary btn--sm"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="15"
+                    height="15"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  New Quest
+                </button>
+              </div>
 
-              <!-- COLUMN 3: Task & Quest Board -->
-              <section class="panel quests-panel">
-                <div class="panel-header">
-                  <h2>Quest Board</h2>
+              <!-- CREATE / EDIT QUEST FORM -->
+              <form id="quest-form" class="quest-form" hidden novalidate>
+                <div class="quest-form-header">
+                  <span id="quest-form-title" class="quest-form-heading"
+                    >New Study Quest</span
+                  >
                 </div>
-
-
-                <form class="quest-creator">
+                <input type="hidden" id="quest-edit-id" />
+                <label class="field">
+                  <span>Title</span>
                   <input
                     type="text"
-                    class="input-main"
-                    placeholder="Quest Title"
+                    id="quest-input-title"
+                    placeholder="e.g., Review Calculus Ch. 4"
+                    maxlength="80"
+                    required
                   />
-                  <div class="form-row">
-                    <select class="input-sub">
-                      <option value="easy">Easy</option>
-                      <option value="medium" selected>Medium</option>
-                      <option value="hard">Hard</option>
-                      <option value="epic">Epic</option>
-                    </select>
-                    <input
-                      type="number"
-                      class="input-sub"
-                      placeholder="Minutes"
-                    />
-                  </div>
-                  <button type="button" class="btn action">Create Quest</button>
-                </form>
-                <div class="quest-list">
+                </label>
+                <label class="field">
+                  <span>Notes <small>(optional)</small></span>
+                  <input
+                    type="text"
+                    id="quest-input-desc"
+                    placeholder="Practice problems 1–20"
+                    maxlength="140"
+                  />
+                </label>
+                <label class="field">
+                  <span>Difficulty &amp; EXP Multiplier</span>
+                  <select id="quest-input-difficulty">
+                    <option value="easy">Easy — 1.0x EXP</option>
+                    <option value="medium" selected>Medium — 1.25x EXP</option>
+                    <option value="hard">Hard — 1.5x EXP</option>
+                    <option value="epic">Epic — 2.0x EXP</option>
+                  </select>
+                </label>
+                <p
+                  id="quest-form-error"
+                  class="form-error"
+                  aria-live="polite"
+                ></p>
+                <div class="quest-form-actions">
+                  <button
+                    type="submit"
+                    id="btn-quest-submit"
+                    class="btn btn--primary btn--sm"
+                  >
+                    Save Quest
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-quest-cancel"
+                    class="btn btn--ghost btn--sm"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
 
-              </section>
-            </main>
+              <!-- QUEST FILTERS -->
+              <div
+                id="quest-filters"
+                class="quest-filters"
+                role="tablist"
+                aria-label="Filter quests"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  class="filter-tab is-active"
+                  data-filter="active"
+                  aria-selected="true"
+                >
+                  Active
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="filter-tab"
+                  data-filter="completed"
+                  aria-selected="false"
+                >
+                  Completed
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="filter-tab"
+                  data-filter="all"
+                  aria-selected="false"
+                >
+                  All
+                </button>
+              </div>
+
+              <!-- QUEST LIST -->
+              <div id="quest-list" class="quest-list" aria-live="polite"></div>
+            </section>
+          </aside>
+        </section>
+
+        <!-- VIEW 2: CHARACTER WARDROBE -->
+        <section
+          id="view-wardrobe"
+          class="wardrobe-layout"
+          hidden
+          aria-label="Character Wardrobe"
+        >
+          <div class="wardrobe-header">
+            <div>
+              <h1 class="wardrobe-title">Character Wardrobe</h1>
+              <p class="wardrobe-subtitle">
+                Cosmetics unlock permanently as you reach new levels and EXP
+                milestones.
+              </p>
+            </div>
+            <button
+              type="button"
+              id="btn-back-to-desk"
+              class="btn btn--secondary"
+            >
+              Back to Study Desk
+            </button>
           </div>
-        </center>
-      </align>
-    <script src="js/core/engine.js" defer></script>
-    <script src="js/core/storage.js" defer></script>
-    <script src="js/components/tasks.js" defer></script>
-    <script src="js/components/timer.js" defer></script>
-    <script src="js/app.js" defer></script>
-    </body>
-  </head>
+
+          <div class="wardrobe-grid-layout">
+            <!-- LEFT: LIVE PREVIEW STAGE -->
+            <aside class="wardrobe-stage-column">
+              <div class="wardrobe-portrait-box">
+                <div
+                  id="wardrobe-avatar-stage"
+                  class="avatar-svg-host avatar-svg-host--large"
+                  aria-label="Character preview"
+                ></div>
+              </div>
+
+              <div id="wardrobe-preview-banner" class="preview-banner" hidden>
+                <p id="wardrobe-preview-text" class="preview-banner-text"></p>
+                <div class="preview-banner-actions">
+                  <button
+                    type="button"
+                    id="btn-preview-equip"
+                    class="btn btn--primary btn--sm"
+                  >
+                    Equip Item
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-preview-clear"
+                    class="btn btn--ghost btn--sm"
+                  >
+                    Exit Preview
+                  </button>
+                </div>
+              </div>
+
+              <div class="equipped-summary">
+                <h2 class="equipped-heading">Currently Equipped</h2>
+                <dl id="wardrobe-equipped-list" class="equipped-list"></dl>
+              </div>
+            </aside>
+
+            <!-- RIGHT: COSMETIC CATALOG -->
+            <div class="wardrobe-catalog-column">
+              <div
+                id="wardrobe-categories"
+                class="wardrobe-categories"
+                role="tablist"
+                aria-label="Cosmetic categories"
+              ></div>
+              <div
+                id="wardrobe-grid"
+                class="cosmetic-grid"
+                aria-live="polite"
+              ></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- SAFE TECHNIQUE SWITCH MODAL -->
+    <div
+      id="switch-modal"
+      class="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="switch-modal-title"
+      hidden
+    >
+      <div class="modal-dialog">
+        <h2 id="switch-modal-title" class="modal-title">
+          Switch study technique?
+        </h2>
+        <p id="switch-modal-body" class="modal-body"></p>
+        <div class="modal-actions">
+          <button type="button" id="btn-modal-credit" class="btn btn--primary">
+            Credit Focus &amp; Switch
+          </button>
+          <button type="button" id="btn-modal-discard" class="btn btn--danger">
+            Discard &amp; Switch
+          </button>
+          <button type="button" id="btn-modal-cancel" class="btn btn--ghost">
+            Keep Studying
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div
+      id="toast-stack"
+      class="toast-stack"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
 </html>
