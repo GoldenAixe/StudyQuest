@@ -1,0 +1,6 @@
+<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+    <g fill="rgba(255,255,255,0.22)" stroke="#b58d34" stroke-width="2">
+        <circle cx="136" cy="106" r="11" />
+        <path d="M147 109 Q156 128 148 156" fill="none" stroke-dasharray="2 2" stroke-width="1.4" />
+    </g>
+</svg>

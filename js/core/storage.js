@@ -1,6 +1,5 @@
 // ============================================================================
 // StudyQuest — Versioned Persistence Layer (js/core/storage.js)
-// Handles localStorage saving, loading, sanitization, and schema migrations.
 // ============================================================================
 
 import {
@@ -12,7 +11,7 @@ import {
 } from "./engine.js";
 
 export const STORAGE_KEY = "studyquest_save_v1";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 const MAX_CREDITED_SESSIONS = 200;
 
 export function createDefaultState() {
@@ -29,6 +28,9 @@ export function createDefaultState() {
       selectedTechnique: "pomodoro",
       autoAdvance: false,
       soundEnabled: true,
+      theme: window.matchMedia?.("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light",
       customTimer: {
         focusMinutes: 30,
         breakMinutes: 10,
@@ -37,7 +39,6 @@ export function createDefaultState() {
       },
     },
     tasks: [],
-    selectedTaskId: null,
     sessionMeta: {
       pomodoroRound: 1,
       cycleCount: 1,
@@ -64,30 +65,52 @@ function sanitizeTasks(rawTasks) {
         typeof t.title === "string" &&
         t.title.trim().length > 0,
     )
-    .map((t) => ({
-      id:
-        typeof t.id === "string" && t.id.trim()
-          ? t.id
-          : `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      title: t.title.trim().slice(0, 80),
-      description:
-        typeof t.description === "string"
-          ? t.description.trim().slice(0, 140)
-          : "",
-      difficulty: validDifficulties.has(t.difficulty) ? t.difficulty : "medium",
-      completed: Boolean(t.completed),
-      focusedMinutes: Math.max(0, Number(t.focusedMinutes) || 0),
-      createdAt: Number.isFinite(Number(t.createdAt))
-        ? Number(t.createdAt)
-        : Date.now(),
-    }));
+    .map((t) => {
+      const targetSeconds = Number.isFinite(Number(t.targetSeconds))
+        ? clampInt(t.targetSeconds, 60, 600 * 60, 30 * 60)
+        : 30 * 60;
+
+      const legacyFocusedSeconds = Number.isFinite(Number(t.focusedMinutes))
+        ? Math.round(Number(t.focusedMinutes) * 60)
+        : 0;
+
+      const rawFocusedSeconds = Number.isFinite(Number(t.focusedSeconds))
+        ? Math.max(0, Math.round(Number(t.focusedSeconds)))
+        : legacyFocusedSeconds;
+
+      const completed =
+        Boolean(t.completed) || rawFocusedSeconds >= targetSeconds;
+      const focusedSeconds = completed
+        ? targetSeconds
+        : Math.min(rawFocusedSeconds, targetSeconds);
+
+      return {
+        id:
+          typeof t.id === "string" && t.id.trim()
+            ? t.id
+            : `task_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title: t.title.trim().slice(0, 80),
+        description:
+          typeof t.description === "string"
+            ? t.description.trim().slice(0, 140)
+            : "",
+        difficulty: validDifficulties.has(t.difficulty)
+          ? t.difficulty
+          : "medium",
+        targetSeconds,
+        focusedSeconds,
+        completed,
+        createdAt: Number.isFinite(Number(t.createdAt))
+          ? Number(t.createdAt)
+          : Date.now(),
+      };
+    });
 }
 
 function sanitizeState(raw) {
   const defaults = createDefaultState();
   if (!raw || typeof raw !== "object") return defaults;
 
-  // Future schema migrations can be applied here based on raw.version
   const validCosmeticIds = new Set(COSMETIC_CATALOG.map((c) => c.id));
   const totalEXP = clampInt(raw.player?.totalEXP, 0, 100_000_000, 0);
 
@@ -151,11 +174,6 @@ function sanitizeState(raw) {
   };
 
   const tasks = sanitizeTasks(raw.tasks);
-  const selectedTaskId = tasks.some(
-    (t) => t.id === raw.selectedTaskId && !t.completed,
-  )
-    ? raw.selectedTaskId
-    : null;
 
   const creditedSessionIds = Array.isArray(raw.sessionMeta?.creditedSessionIds)
     ? raw.sessionMeta.creditedSessionIds
@@ -187,10 +205,13 @@ function sanitizeState(raw) {
         raw.settings?.soundEnabled !== undefined
           ? Boolean(raw.settings.soundEnabled)
           : true,
+      theme:
+        raw.settings?.theme === "dark" || raw.settings?.theme === "light"
+          ? raw.settings.theme
+          : defaults.settings.theme,
       customTimer,
     },
     tasks,
-    selectedTaskId,
     sessionMeta: {
       pomodoroRound: clampInt(raw.sessionMeta?.pomodoroRound, 1, 8, 1),
       cycleCount: clampInt(raw.sessionMeta?.cycleCount, 1, 999, 1),

@@ -7,6 +7,17 @@
     <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/timer.css" />
   </head>
+  <script>
+    try {
+      const saved = JSON.parse(localStorage.getItem("studyquest_save_v1"));
+      const theme =
+        saved?.settings?.theme ||
+        (window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light");
+      document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
   <body>
     <div class="app-shell">
       <!-- TOP BAR -->
@@ -84,6 +95,55 @@
                 <div id="header-exp-fill" class="exp-fill"></div>
               </div>
             </div>
+
+            <button
+              type="button"
+              id="btn-theme-toggle"
+              class="icon-btn"
+              aria-pressed="false"
+              title="Switch to dark mode"
+            >
+              <svg
+                class="icon-theme-moon"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
+                ></path>
+              </svg>
+              <svg
+                class="icon-theme-sun"
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                hidden
+              >
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+              <span class="sr-only">Toggle dark mode</span>
+            </button>
 
             <button
               type="button"
@@ -278,7 +338,7 @@
                 </div>
 
                 <div class="active-quest-strip" id="timer-active-quest">
-                  <span class="active-quest-label">Focusing on:</span>
+                  <span class="active-quest-label">Active P1:</span>
                   <span
                     id="active-quest-title"
                     class="active-quest-title is-unlinked"
@@ -287,14 +347,6 @@
                   <span id="active-quest-multiplier" class="multiplier-badge"
                     >1.0x EXP</span
                   >
-                  <button
-                    type="button"
-                    id="btn-unlink-quest"
-                    class="text-btn"
-                    hidden
-                  >
-                    Clear
-                  </button>
                 </div>
 
                 <div class="timer-clock-wrap">
@@ -448,135 +500,66 @@
             </section>
 
             <!-- QUESTS SECTION -->
-            <section class="quests-section" aria-label="Study Quests">
-              <div class="section-header">
-                <div>
-                  <h2 class="section-title">Study Quests</h2>
-                  <p class="section-subtitle">
-                    Select a quest to apply its EXP multiplier while studying.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  id="btn-toggle-quest-form"
-                  class="btn btn--secondary btn--sm"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="15"
-                    height="15"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                  </svg>
-                  New Quest
-                </button>
-              </div>
+                    <section class="quests-section" aria-label="Study Quests">
+                        <div class="section-header">
+                            <div>
+                                <h2 class="section-title">Study Quests</h2>
+                            </div>
+                            <button type="button" id="btn-toggle-quest-form" class="btn btn--secondary btn--sm">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                New Quest
+                            </button>
+                        </div>
 
-              <!-- CREATE / EDIT QUEST FORM -->
-              <form id="quest-form" class="quest-form" hidden novalidate>
-                <div class="quest-form-header">
-                  <span id="quest-form-title" class="quest-form-heading"
-                    >New Study Quest</span
-                  >
-                </div>
-                <input type="hidden" id="quest-edit-id" />
-                <label class="field">
-                  <span>Title</span>
-                  <input
-                    type="text"
-                    id="quest-input-title"
-                    placeholder="e.g., Review Calculus Ch. 4"
-                    maxlength="80"
-                    required
-                  />
-                </label>
-                <label class="field">
-                  <span>Notes <small>(optional)</small></span>
-                  <input
-                    type="text"
-                    id="quest-input-desc"
-                    placeholder="Practice problems 1–20"
-                    maxlength="140"
-                  />
-                </label>
-                <label class="field">
-                  <span>Difficulty &amp; EXP Multiplier</span>
-                  <select id="quest-input-difficulty">
-                    <option value="easy">Easy — 1.0x EXP</option>
-                    <option value="medium" selected>Medium — 1.25x EXP</option>
-                    <option value="hard">Hard — 1.5x EXP</option>
-                    <option value="epic">Epic — 2.0x EXP</option>
-                  </select>
-                </label>
-                <p
-                  id="quest-form-error"
-                  class="form-error"
-                  aria-live="polite"
-                ></p>
-                <div class="quest-form-actions">
-                  <button
-                    type="submit"
-                    id="btn-quest-submit"
-                    class="btn btn--primary btn--sm"
-                  >
-                    Save Quest
-                  </button>
-                  <button
-                    type="button"
-                    id="btn-quest-cancel"
-                    class="btn btn--ghost btn--sm"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
+                        <!-- CREATE / EDIT QUEST FORM -->
+                        <form id="quest-form" class="quest-form" hidden novalidate>
+                            <div class="quest-form-header">
+                                <span id="quest-form-title" class="quest-form-heading">New Study Quest</span>
+                            </div>
+                            <input type="hidden" id="quest-edit-id">
+                            <label class="field">
+                                <span>Title</span>
+                                <input type="text" id="quest-input-title" placeholder="e.g., Review SLC Flip-Flops" maxlength="80" required>
+                            </label>
+                            <label class="field">
+                                <span>Notes <small>(optional)</small></span>
+                                <input type="text" id="quest-input-desc" placeholder="20 pages" maxlength="140">
+                            </label>
+                            <div class="quest-form-row">
+                                <label class="field">
+                                    <span>Target Time (min)</span>
+                                    <input type="number" id="quest-input-minutes" min="1" max="600" value="30" required>
+                                </label>
+                                <label class="field">
+                                    <span>Difficulty</span>
+                                    <select id="quest-input-difficulty">
+                                        <option value="easy">Easy — 1.0x EXP</option>
+                                        <option value="medium" selected>Medium — 1.25x EXP</option>
+                                        <option value="hard">Hard — 1.5x EXP</option>
+                                        <option value="epic">Epic — 2.0x EXP</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <p id="quest-form-error" class="form-error" aria-live="polite"></p>
+                            <div class="quest-form-actions">
+                                <button type="submit" id="btn-quest-submit" class="btn btn--primary btn--sm">Save Quest</button>
+                                <button type="button" id="btn-quest-cancel" class="btn btn--ghost btn--sm">Cancel</button>
+                            </div>
+                        </form>
 
-              <!-- QUEST FILTERS -->
-              <div
-                id="quest-filters"
-                class="quest-filters"
-                role="tablist"
-                aria-label="Filter quests"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  class="filter-tab is-active"
-                  data-filter="active"
-                  aria-selected="true"
-                >
-                  Active
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  class="filter-tab"
-                  data-filter="completed"
-                  aria-selected="false"
-                >
-                  Completed
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  class="filter-tab"
-                  data-filter="all"
-                  aria-selected="false"
-                >
-                  All
-                </button>
-              </div>
+                        <!-- QUEST FILTERS -->
+                        <div id="quest-filters" class="quest-filters" role="tablist" aria-label="Filter quests">
+                            <button type="button" role="tab" class="filter-tab is-active" data-filter="active" aria-selected="true">Active</button>
+                            <button type="button" role="tab" class="filter-tab" data-filter="completed" aria-selected="false">Completed</button>
+                            <button type="button" role="tab" class="filter-tab" data-filter="all" aria-selected="false">All</button>
+                        </div>
 
-              <!-- QUEST LIST -->
-              <div id="quest-list" class="quest-list" aria-live="polite"></div>
-            </section>
+                        <!-- QUEST LIST -->
+                        <div id="quest-list" class="quest-list" aria-live="polite"></div>
+                    </section>
           </aside>
         </section>
 

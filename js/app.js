@@ -1,12 +1,13 @@
 // ============================================================================
 // StudyQuest — Application Entry & Coordinator (js/app.js)
-// Connects storage, game engine, timer, tasks, wardrobe, and notifications.
+// Connects storage, game engine, timer, tasks, wardrobe, theme, and toasts.
 // ============================================================================
 
 import {
   COSMETIC_CATALOG,
   COSMETIC_CATEGORIES,
   DEFAULT_EQUIPPED_COSMETICS,
+  GAME_BALANCE,
   calculateFocusEXP,
   evaluateUnlocks,
   getCosmeticById,
@@ -19,15 +20,13 @@ import { loadState, saveState } from "./core/storage.js";
 import { StudyTimer } from "./components/timer.js";
 import { TaskManager } from "./components/tasks.js";
 
-// Application state
 let appState = loadState();
-let activeView = "desk"; // 'desk' | 'wardrobe'
+let activeView = "desk";
 let activeWardrobeCategory = "all";
 let previewItemId = null;
 let hasUnseenUnlock = false;
 let pendingSwitchHandlers = null;
 
-// Cached DOM elements
 const dom = {
   navDesk: document.getElementById("nav-desk"),
   navWardrobe: document.getElementById("nav-wardrobe"),
@@ -41,6 +40,7 @@ const dom = {
   headerExpFill: document.getElementById("header-exp-fill"),
   headerExpBar: document.getElementById("header-exp-progressbar"),
   btnSoundToggle: document.getElementById("btn-sound-toggle"),
+  btnThemeToggle: document.getElementById("btn-theme-toggle"),
 
   deskAvatarBtn: document.getElementById("desk-avatar-btn"),
   deskAvatarStage: document.getElementById("desk-avatar-stage"),
@@ -52,7 +52,6 @@ const dom = {
   deskTotalFocus: document.getElementById("desk-total-focus"),
   deskUnlockCount: document.getElementById("desk-unlock-count"),
   btnOpenWardrobe: document.getElementById("btn-open-wardrobe"),
-  btnUnlinkQuest: document.getElementById("btn-unlink-quest"),
 
   btnBackToDesk: document.getElementById("btn-back-to-desk"),
   wardrobeAvatarStage: document.getElementById("wardrobe-avatar-stage"),
@@ -79,35 +78,32 @@ const dom = {
 // ============================================================================
 
 function getActiveTask() {
-  if (!appState.selectedTaskId) return null;
-  return (
-    appState.tasks.find(
-      (t) => t.id === appState.selectedTaskId && !t.completed,
-    ) || null
-  );
+  return appState.tasks.find((t) => !t.completed) || null;
 }
+
+const taskManager = new TaskManager({
+  getState: () => appState,
+  onTasksChanged: (tasks) => {
+    appState.tasks = tasks;
+    persist();
+    timer.handlePriorityChanged();
+  },
+});
 
 const timer = new StudyTimer({
   getState: () => appState,
   getActiveTask,
   onCreditFocusSession: handleCreditFocusSession,
+  onQuestCompletedLive: handleQuestCompletedLive,
   onSettingsChanged: handleSettingsChanged,
   onRequestTechniqueSwitch: openSwitchModal,
   onNotify: (title, desc, tone = "default") => showToast({ title, desc, tone }),
-});
-
-const taskManager = new TaskManager({
-  getState: () => appState,
-  onTasksChanged: (tasks, nextSelectedTaskId = appState.selectedTaskId) => {
-    appState.tasks = tasks;
-    appState.selectedTaskId = nextSelectedTaskId;
-    persist();
-    timer.renderActiveQuestStrip();
-  },
-  onSelectionChanged: (nextSelectedTaskId) => {
-    appState.selectedTaskId = nextSelectedTaskId;
-    persist();
-    timer.renderActiveQuestStrip();
+  onTickFocus: (pendingSecondsMap, activeTaskId, isRunning) => {
+    taskManager.updateLiveCountdowns(
+      pendingSecondsMap,
+      activeTaskId,
+      isRunning,
+    );
   },
 });
 
@@ -115,43 +111,14 @@ const taskManager = new TaskManager({
 // CORE PROGRESSION & SESSION CREDITING
 // ============================================================================
 
-function handleCreditFocusSession({ sessionId, elapsedSeconds }) {
-  // Hard guard against duplicate EXP awards for the same session
-  if (
-    !sessionId ||
-    appState.sessionMeta.creditedSessionIds.includes(sessionId)
-  ) {
-    return;
-  }
+function calculateSegmentEXP(seconds, difficulty = null) {
+  const safeSeconds = Math.max(0, Number(seconds) || 0);
+  if (safeSeconds <= 0) return 0;
+  const multiplier = getDifficultyMultiplier(difficulty);
+  return Math.round((safeSeconds / 60) * GAME_BALANCE.xpPerMinute * multiplier);
+}
 
-  const activeTask = getActiveTask();
-  const difficulty = activeTask ? activeTask.difficulty : null;
-  const earnedEXP = calculateFocusEXP(elapsedSeconds, difficulty);
-
-  if (earnedEXP <= 0) {
-    return;
-  }
-
-  const previousProgress = getLevelProgress(appState.player.totalEXP);
-  const focusedMinutes = Math.round((elapsedSeconds / 60) * 10) / 10;
-
-  appState.sessionMeta.creditedSessionIds.push(sessionId);
-  appState.player.totalEXP += earnedEXP;
-  appState.player.totalFocusMinutes =
-    Math.round((appState.player.totalFocusMinutes + focusedMinutes) * 10) / 10;
-  appState.player.completedSessions += 1;
-
-  if (activeTask) {
-    appState.tasks = appState.tasks.map((task) =>
-      task.id === activeTask.id
-        ? {
-            ...task,
-            focusedMinutes: (task.focusedMinutes || 0) + focusedMinutes,
-          }
-        : task,
-    );
-  }
-
+function applyUnlocksAndNotifyLevelUp(previousProgress) {
   const { unlockedIds, newlyUnlocked } = evaluateUnlocks(
     appState.player.unlockedCosmetics,
     appState.player.totalEXP,
@@ -159,25 +126,7 @@ function handleCreditFocusSession({ sessionId, elapsedSeconds }) {
   appState.player.unlockedCosmetics = unlockedIds;
 
   const nextProgress = getLevelProgress(appState.player.totalEXP);
-  persist();
 
-  renderProgressionUI();
-  taskManager.render();
-  if (activeView === "wardrobe") {
-    renderWardrobe();
-  }
-
-  // EXP gained toast
-  const mult = getDifficultyMultiplier(difficulty);
-  const minsDisplay = formatStudyDuration(focusedMinutes);
-  showToast({
-    title: `+${earnedEXP.toLocaleString()} EXP earned`,
-    desc: activeTask
-      ? `${minsDisplay} on "${activeTask.title}" (${mult}x)`
-      : `${minsDisplay} focused study (${mult}x)`,
-  });
-
-  // Level-up and cosmetic unlock notification
   if (nextProgress.level > previousProgress.level || newlyUnlocked.length > 0) {
     if (newlyUnlocked.length > 0) {
       hasUnseenUnlock = true;
@@ -201,6 +150,138 @@ function handleCreditFocusSession({ sessionId, elapsedSeconds }) {
       tone: "levelup",
       actionLabel: newlyUnlocked.length > 0 ? "Open Wardrobe" : null,
       onAction: () => switchView("wardrobe"),
+    });
+  }
+}
+
+function handleQuestCompletedLive({ taskId, elapsedSeconds }) {
+  const targetTask = appState.tasks.find(
+    (t) => t.id === taskId && !t.completed,
+  );
+  if (!targetTask) return;
+
+  const previousProgress = getLevelProgress(appState.player.totalEXP);
+  const earnedEXP = calculateSegmentEXP(elapsedSeconds, targetTask.difficulty);
+  const focusedMinutes = Math.round((elapsedSeconds / 60) * 10) / 10;
+
+  appState.player.totalEXP += earnedEXP;
+  appState.player.totalFocusMinutes =
+    Math.round((appState.player.totalFocusMinutes + focusedMinutes) * 10) / 10;
+
+  appState.tasks = appState.tasks.map((task) =>
+    task.id === taskId
+      ? { ...task, focusedSeconds: task.targetSeconds, completed: true }
+      : task,
+  );
+
+  applyUnlocksAndNotifyLevelUp(previousProgress);
+  persist();
+
+  renderProgressionUI();
+  taskManager.render();
+  timer.renderActiveQuestStrip();
+  if (activeView === "wardrobe") {
+    renderWardrobe();
+  }
+
+  const nextP1 = getActiveTask();
+  showToast({
+    title: `Quest Completed — ${targetTask.title} (+${earnedEXP.toLocaleString()} EXP)`,
+    desc: nextP1
+      ? `Up next as P1: ${nextP1.title}`
+      : "All active quests are done!",
+    tone: "levelup",
+  });
+}
+
+function handleCreditFocusSession({ sessionId, segments = [] }) {
+  if (
+    !sessionId ||
+    appState.sessionMeta.creditedSessionIds.includes(sessionId)
+  ) {
+    return;
+  }
+
+  const previousProgress = getLevelProgress(appState.player.totalEXP);
+  let totalEarnedEXP = 0;
+  let totalCreditedSeconds = 0;
+  const completedTitles = [];
+  const creditedTaskLabels = [];
+
+  for (const seg of segments) {
+    if (!seg || seg.seconds <= 0) continue;
+    totalCreditedSeconds += seg.seconds;
+
+    if (seg.taskId) {
+      const task = appState.tasks.find((t) => t.id === seg.taskId);
+      const difficulty = task ? task.difficulty : null;
+      totalEarnedEXP += calculateSegmentEXP(seg.seconds, difficulty);
+
+      if (task && !task.completed) {
+        creditedTaskLabels.push(task.title);
+        appState.tasks = appState.tasks.map((t) => {
+          if (t.id !== task.id) return t;
+          const nextFocused = Math.min(
+            t.targetSeconds,
+            (t.focusedSeconds || 0) + seg.seconds,
+          );
+          const isNowComplete = nextFocused >= t.targetSeconds;
+          if (isNowComplete) completedTitles.push(t.title);
+          return {
+            ...t,
+            focusedSeconds: nextFocused,
+            completed: isNowComplete,
+          };
+        });
+      }
+    } else {
+      totalEarnedEXP += calculateSegmentEXP(seg.seconds, null);
+    }
+  }
+
+  const focusedMinutes = Math.round((totalCreditedSeconds / 60) * 10) / 10;
+
+  appState.sessionMeta.creditedSessionIds.push(sessionId);
+  appState.player.totalEXP += totalEarnedEXP;
+  appState.player.totalFocusMinutes =
+    Math.round((appState.player.totalFocusMinutes + focusedMinutes) * 10) / 10;
+  appState.player.completedSessions += 1;
+
+  applyUnlocksAndNotifyLevelUp(previousProgress);
+  persist();
+
+  renderProgressionUI();
+  taskManager.updateLiveCountdowns(new Map(), null, false);
+  taskManager.render();
+  timer.renderActiveQuestStrip();
+  if (activeView === "wardrobe") {
+    renderWardrobe();
+  }
+
+  if (totalEarnedEXP > 0) {
+    const minsDisplay = formatStudyDuration(focusedMinutes);
+    const uniqueTitles = [...new Set(creditedTaskLabels)];
+    const desc =
+      uniqueTitles.length === 1
+        ? `${minsDisplay} on "${uniqueTitles[0]}"`
+        : uniqueTitles.length > 1
+          ? `${minsDisplay} across ${uniqueTitles.length} quests`
+          : `${minsDisplay} focused study`;
+
+    showToast({
+      title: `+${totalEarnedEXP.toLocaleString()} EXP earned`,
+      desc,
+    });
+  }
+
+  for (const title of completedTitles) {
+    const nextP1 = getActiveTask();
+    showToast({
+      title: `Quest Completed — ${title}`,
+      desc: nextP1
+        ? `Up next as P1: ${nextP1.title}`
+        : "All active quests are done!",
+      tone: "levelup",
     });
   }
 }
@@ -232,13 +313,12 @@ function persist() {
 }
 
 // ============================================================================
-// PROGRESSION, CHARACTER & SOUND UI
+// PROGRESSION, CHARACTER, SOUND & THEME UI
 // ============================================================================
 
 function renderProgressionUI() {
   const progress = getLevelProgress(appState.player.totalEXP);
 
-  // Header
   dom.headerLevel.textContent = `Lv. ${progress.level}`;
   dom.headerRank.textContent = progress.rankTitle;
   dom.headerExpText.textContent = `${progress.currentEXP.toLocaleString()} / ${progress.requiredEXP.toLocaleString()} EXP`;
@@ -248,7 +328,6 @@ function renderProgressionUI() {
     String(Math.round(progress.progressPercent)),
   );
 
-  // Desk companion character card
   dom.deskLevelNum.textContent = `Level ${progress.level}`;
   dom.deskRankTitle.textContent = progress.rankTitle;
   dom.deskExpDetail.textContent = `${progress.currentEXP.toLocaleString()} / ${progress.requiredEXP.toLocaleString()} EXP`;
@@ -267,6 +346,17 @@ function renderSoundToggle() {
   dom.btnSoundToggle.setAttribute("aria-pressed", String(enabled));
   dom.btnSoundToggle.querySelector(".icon-sound-on").hidden = !enabled;
   dom.btnSoundToggle.querySelector(".icon-sound-off").hidden = enabled;
+}
+
+function applyTheme() {
+  const isDark = appState.settings.theme === "dark";
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  dom.btnThemeToggle.setAttribute("aria-pressed", String(isDark));
+  dom.btnThemeToggle.title = isDark
+    ? "Switch to light mode"
+    : "Switch to dark mode";
+  dom.btnThemeToggle.querySelector(".icon-theme-moon").hidden = isDark;
+  dom.btnThemeToggle.querySelector(".icon-theme-sun").hidden = !isDark;
 }
 
 // ============================================================================
@@ -289,10 +379,8 @@ function renderWardrobe() {
   const unlockedSet = new Set(appState.player.unlockedCosmetics);
   const effectiveEquipped = getEffectiveWardrobeEquipped();
 
-  // Render large portrait (reflects preview if active)
   dom.wardrobeAvatarStage.innerHTML = renderCharacterSVG(effectiveEquipped);
 
-  // Preview banner
   if (previewItemId) {
     const item = getCosmeticById(previewItemId);
     if (item) {
@@ -309,7 +397,6 @@ function renderWardrobe() {
     dom.wardrobePreviewBanner.hidden = true;
   }
 
-  // Equipped summary list
   dom.wardrobeEquippedList.innerHTML = "";
   for (const cat of COSMETIC_CATEGORIES) {
     if (cat.id === "all") continue;
@@ -342,7 +429,6 @@ function renderWardrobe() {
     dom.wardrobeEquippedList.appendChild(row);
   }
 
-  // Category tabs
   dom.wardrobeCategories.innerHTML = "";
   for (const cat of COSMETIC_CATEGORIES) {
     const btn = document.createElement("button");
@@ -358,7 +444,6 @@ function renderWardrobe() {
     dom.wardrobeCategories.appendChild(btn);
   }
 
-  // Cosmetic catalog cards
   const items =
     activeWardrobeCategory === "all"
       ? COSMETIC_CATALOG
@@ -538,7 +623,7 @@ function openSwitchModal(context) {
       context.elapsedSeconds,
       activeTask?.difficulty,
     );
-    dom.switchModalBody.textContent = `You have ${mins} of active ${context.fromTechnique} focus time (${estEXP} EXP). Would you like to credit this focus time before switching?`;
+    dom.switchModalBody.textContent = `You have ${mins} of active ${context.fromTechnique} focus time (~${estEXP} EXP). Would you like to credit this focus time before switching?`;
     dom.btnModalCredit.hidden = false;
   } else {
     dom.switchModalBody.textContent = `Your current ${context.fromTechnique} phase is still in progress. Switching now will reset the current phase without awarding EXP.`;
@@ -615,20 +700,19 @@ function bindAppEvents() {
   dom.deskAvatarBtn.addEventListener("click", () => switchView("wardrobe"));
   dom.btnBackToDesk.addEventListener("click", () => switchView("desk"));
 
-  dom.btnUnlinkQuest.addEventListener("click", () => {
-    appState.selectedTaskId = null;
-    persist();
-    timer.renderActiveQuestStrip();
-    taskManager.render();
-  });
-
   dom.btnSoundToggle.addEventListener("click", () => {
     appState.settings.soundEnabled = !appState.settings.soundEnabled;
     persist();
     renderSoundToggle();
   });
 
-  // Wardrobe delegation
+  dom.btnThemeToggle.addEventListener("click", () => {
+    appState.settings.theme =
+      appState.settings.theme === "dark" ? "light" : "dark";
+    persist();
+    applyTheme();
+  });
+
   dom.wardrobeCategories.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-category]");
     if (!tab) return;
@@ -668,7 +752,6 @@ function bindAppEvents() {
     renderWardrobe();
   });
 
-  // Technique switch confirmation modal
   dom.btnModalCredit.addEventListener("click", () => {
     const handlers = pendingSwitchHandlers;
     closeSwitchModal();
@@ -698,3 +781,4 @@ function bindAppEvents() {
 bindAppEvents();
 renderProgressionUI();
 renderSoundToggle();
+applyTheme();

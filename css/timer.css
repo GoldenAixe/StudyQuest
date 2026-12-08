@@ -372,3 +372,52 @@
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   DARK MODE TIMER OVERRIDES
+   ========================================================================== */
+
+:root[data-theme="dark"] .technique-tab:hover {
+  background-color: var(--bg-hover);
+}
+
+:root[data-theme="dark"] .timer-stage[data-phase="break"],
+:root[data-theme="dark"] .timer-stage[data-phase="long-break"],
+:root[data-theme="dark"] .timer-stage[data-phase="suggestion"] {
+  background-color: #241d19;
+}
+
+:root[data-theme="dark"] .flowtime-suggestion {
+  border-color: rgba(212, 128, 77, 0.4);
+}
+
+:root[data-theme="dark"]
+  .timer-stage[data-phase="break"]
+  .timer-controls
+  .btn--primary,
+:root[data-theme="dark"]
+  .timer-stage[data-phase="long-break"]
+  .timer-controls
+  .btn--primary,
+:root[data-theme="dark"]
+  .timer-stage[data-phase="suggestion"]
+  .flowtime-suggestion
+  .btn--primary {
+  background-color: #b56535;
+  color: #fbf9f5;
+}
+
+:root[data-theme="dark"]
+  .timer-stage[data-phase="break"]
+  .timer-controls
+  .btn--primary:hover:not(:disabled),
+:root[data-theme="dark"]
+  .timer-stage[data-phase="long-break"]
+  .timer-controls
+  .btn--primary:hover:not(:disabled),
+:root[data-theme="dark"]
+  .timer-stage[data-phase="suggestion"]
+  .flowtime-suggestion
+  .btn--primary:hover:not(:disabled) {
+  background-color: #9c552b;
+}

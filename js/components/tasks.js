@@ -1,6 +1,6 @@
 // ============================================================================
-// StudyQuest — Tasks & Quests Manager (js/components/tasks.js)
-// Create, edit, delete, complete, and select study quests for the timer.
+// StudyQuest — Hierarchical Priority Quests (js/components/tasks.js)
+// Quests complete strictly via timer focus time; P1 is always active.
 // ============================================================================
 
 import { getDifficultyMultiplier } from "../core/engine.js";
@@ -9,9 +9,12 @@ export class TaskManager {
   constructor(options) {
     this.getState = options.getState;
     this.onTasksChanged = options.onTasksChanged;
-    this.onSelectionChanged = options.onSelectionChanged;
 
     this.currentFilter = "active"; // 'active' | 'completed' | 'all'
+    this.livePendingSecondsByTaskId = new Map();
+    this.activeTickingTaskId = null;
+    this.isTimerRunning = false;
+    this.isDragging = false;
 
     this.el = {
       btnToggleForm: document.getElementById("btn-toggle-quest-form"),
@@ -20,6 +23,7 @@ export class TaskManager {
       editId: document.getElementById("quest-edit-id"),
       inputTitle: document.getElementById("quest-input-title"),
       inputDesc: document.getElementById("quest-input-desc"),
+      inputMinutes: document.getElementById("quest-input-minutes"),
       inputDifficulty: document.getElementById("quest-input-difficulty"),
       formError: document.getElementById("quest-form-error"),
       btnSubmit: document.getElementById("btn-quest-submit"),
@@ -55,19 +59,131 @@ export class TaskManager {
       this.render();
     });
 
-    // Event delegation for all quest list interactions
     this.el.list.addEventListener("click", (event) => {
       const actionEl = event.target.closest("[data-action]");
       if (!actionEl) return;
       const taskId = actionEl.dataset.taskId;
       const action = actionEl.dataset.action;
 
-      if (action === "select") this.toggleSelectTask(taskId);
-      if (action === "toggle-complete") this.toggleCompleteTask(taskId);
       if (action === "edit") this.openEditForm(taskId);
       if (action === "delete") this.deleteTask(taskId);
     });
+
+    // Drag-and-drop priority reordering via the 6-dot handle
+    this.el.list.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 && event.pointerType === "mouse") return;
+      const handle = event.target.closest(".drag-handle");
+      if (!handle) return;
+      const row = handle.closest('.quest-row[data-draggable="true"]');
+      if (!row) return;
+      this.startDrag(event, row);
+    });
   }
+
+  // ------------------------------------------------------------------------
+  // Drag-and-Drop Priority Reordering (Window-bound so DOM moves never drop it)
+  // ------------------------------------------------------------------------
+
+  startDrag(startEvent, draggedRow) {
+    startEvent.preventDefault();
+    this.isDragging = true;
+
+    draggedRow.classList.add("is-dragging");
+    document.body.classList.add("is-reordering");
+
+    const updatePriorityLabelsLive = () => {
+      const activeRows = Array.from(
+        this.el.list.querySelectorAll('.quest-row[data-draggable="true"]'),
+      );
+      activeRows.forEach((row, index) => {
+        const label = row.querySelector(".priority-label");
+        if (label) label.textContent = `P${index + 1}`;
+        row.classList.toggle("is-top-priority", index === 0);
+      });
+    };
+
+    const onPointerMove = (moveEvent) => {
+      const pointerY = moveEvent.clientY;
+      const siblings = Array.from(
+        this.el.list.querySelectorAll('.quest-row[data-draggable="true"]'),
+      ).filter((row) => row !== draggedRow);
+
+      let inserted = false;
+      for (const sibling of siblings) {
+        const rect = sibling.getBoundingClientRect();
+        const midpoint = rect.top + rect.height / 2;
+        if (pointerY < midpoint) {
+          if (draggedRow.nextElementSibling !== sibling) {
+            this.el.list.insertBefore(draggedRow, sibling);
+            updatePriorityLabelsLive();
+          }
+          inserted = true;
+          break;
+        }
+      }
+
+      if (!inserted && siblings.length > 0) {
+        const lastSibling = siblings[siblings.length - 1];
+        if (lastSibling.nextElementSibling !== draggedRow) {
+          this.el.list.insertBefore(draggedRow, lastSibling.nextElementSibling);
+          updatePriorityLabelsLive();
+        }
+      }
+    };
+
+    const finishDrag = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+
+      this.isDragging = false;
+      draggedRow.classList.remove("is-dragging");
+      document.body.classList.remove("is-reordering");
+
+      const newActiveOrderIds = Array.from(
+        this.el.list.querySelectorAll('.quest-row[data-draggable="true"]'),
+      ).map((row) => row.dataset.taskId);
+
+      this.applyActivePriorityOrder(newActiveOrderIds);
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
+  }
+
+  applyActivePriorityOrder(orderedActiveIds) {
+    const state = this.getState();
+    const activeById = new Map();
+    const completedTasks = [];
+
+    for (const task of state.tasks) {
+      if (task.completed) {
+        completedTasks.push(task);
+      } else {
+        activeById.set(task.id, task);
+      }
+    }
+
+    const reorderedActive = [];
+    for (const id of orderedActiveIds) {
+      const task = activeById.get(id);
+      if (task) {
+        reorderedActive.push(task);
+        activeById.delete(id);
+      }
+    }
+    for (const remaining of activeById.values()) {
+      reorderedActive.push(remaining);
+    }
+
+    this.onTasksChanged([...reorderedActive, ...completedTasks]);
+    this.render();
+  }
+
+  // ------------------------------------------------------------------------
+  // Create / Edit / Delete Quests
+  // ------------------------------------------------------------------------
 
   openCreateForm() {
     this.el.editId.value = "";
@@ -75,6 +191,8 @@ export class TaskManager {
     this.el.btnSubmit.textContent = "Add Quest";
     this.el.inputTitle.value = "";
     this.el.inputDesc.value = "";
+    this.el.inputMinutes.value = "30";
+    this.el.inputMinutes.disabled = false;
     this.el.inputDifficulty.value = "medium";
     this.el.formError.textContent = "";
     this.el.form.hidden = false;
@@ -90,6 +208,10 @@ export class TaskManager {
     this.el.btnSubmit.textContent = "Update Quest";
     this.el.inputTitle.value = task.title;
     this.el.inputDesc.value = task.description || "";
+    this.el.inputMinutes.value = String(
+      Math.max(1, Math.round(task.targetSeconds / 60)),
+    );
+    this.el.inputMinutes.disabled = task.completed;
     this.el.inputDifficulty.value = task.difficulty;
     this.el.formError.textContent = "";
     this.el.form.hidden = false;
@@ -105,6 +227,7 @@ export class TaskManager {
   handleFormSubmit() {
     const title = this.el.inputTitle.value.trim();
     const description = this.el.inputDesc.value.trim();
+    const targetMinutes = Number(this.el.inputMinutes.value);
     const difficulty = this.el.inputDifficulty.value;
     const editId = this.el.editId.value;
 
@@ -115,17 +238,43 @@ export class TaskManager {
       return;
     }
 
+    if (
+      !Number.isInteger(targetMinutes) ||
+      targetMinutes < 1 ||
+      targetMinutes > 600
+    ) {
+      this.el.formError.textContent =
+        "Target time must be a whole number between 1 and 600 minutes.";
+      this.el.inputMinutes.focus();
+      return;
+    }
+
     const state = this.getState();
     const tasks = [...state.tasks];
 
     if (editId) {
       const idx = tasks.findIndex((t) => t.id === editId);
       if (idx !== -1) {
+        const existing = tasks[idx];
+        const newTargetSeconds = targetMinutes * 60;
+        const pendingSecs =
+          this.livePendingSecondsByTaskId.get(existing.id) || 0;
+        const alreadyStudied = existing.focusedSeconds + pendingSecs;
+
+        if (!existing.completed && newTargetSeconds <= alreadyStudied) {
+          const minAllowed = Math.floor(alreadyStudied / 60) + 1;
+          this.el.formError.textContent = `Target time must be at least ${minAllowed} min (above time already studied).`;
+          return;
+        }
+
         tasks[idx] = {
-          ...tasks[idx],
+          ...existing,
           title: title.slice(0, 80),
           description: description.slice(0, 140),
           difficulty,
+          targetSeconds: existing.completed
+            ? existing.targetSeconds
+            : newTargetSeconds,
         };
       }
     } else {
@@ -134,11 +283,18 @@ export class TaskManager {
         title: title.slice(0, 80),
         description: description.slice(0, 140),
         difficulty,
+        targetSeconds: targetMinutes * 60,
+        focusedSeconds: 0,
         completed: false,
-        focusedMinutes: 0,
         createdAt: Date.now(),
       };
-      tasks.unshift(newTask);
+
+      const firstCompletedIdx = tasks.findIndex((t) => t.completed);
+      if (firstCompletedIdx === -1) {
+        tasks.push(newTask);
+      } else {
+        tasks.splice(firstCompletedIdx, 0, newTask);
+      }
     }
 
     this.closeForm();
@@ -146,73 +302,91 @@ export class TaskManager {
     this.render();
   }
 
-  toggleSelectTask(taskId) {
-    const state = this.getState();
-    const task = state.tasks.find((t) => t.id === taskId);
-    if (!task || task.completed) return;
-
-    const nextSelectedId = state.selectedTaskId === taskId ? null : taskId;
-    this.onSelectionChanged(nextSelectedId);
-    this.render();
-  }
-
-  toggleCompleteTask(taskId) {
-    const state = this.getState();
-    let nextSelectedId = state.selectedTaskId;
-
-    const tasks = state.tasks.map((task) => {
-      if (task.id !== taskId) return task;
-      const nextCompleted = !task.completed;
-      if (nextCompleted && nextSelectedId === taskId) {
-        nextSelectedId = null;
-      }
-      return { ...task, completed: nextCompleted };
-    });
-
-    this.onTasksChanged(tasks, nextSelectedId);
-    this.render();
-  }
-
   deleteTask(taskId) {
     const state = this.getState();
     const tasks = state.tasks.filter((t) => t.id !== taskId);
-    const nextSelectedId =
-      state.selectedTaskId === taskId ? null : state.selectedTaskId;
 
     if (this.el.editId.value === taskId) {
       this.closeForm();
     }
 
-    this.onTasksChanged(tasks, nextSelectedId);
+    this.onTasksChanged(tasks);
     this.render();
   }
+
+  // ------------------------------------------------------------------------
+  // Per-Task Live Countdown Sync (matched strictly by task ID)
+  // ------------------------------------------------------------------------
+
+  updateLiveCountdowns(pendingSecondsMap, activeTickingTaskId, isRunning) {
+    this.livePendingSecondsByTaskId =
+      pendingSecondsMap instanceof Map ? pendingSecondsMap : new Map();
+    this.activeTickingTaskId = activeTickingTaskId || null;
+    this.isTimerRunning = Boolean(isRunning);
+
+    if (this.isDragging) return;
+
+    const tasksById = new Map(this.getState().tasks.map((t) => [t.id, t]));
+    const rows = this.el.list.querySelectorAll(
+      '.quest-row[data-draggable="true"]',
+    );
+
+    for (const row of rows) {
+      const taskId = row.dataset.taskId;
+      const task = tasksById.get(taskId);
+      if (!task) continue;
+
+      const badge = row.querySelector(".quest-remaining");
+      if (!badge) continue;
+
+      const pendingSecs = this.livePendingSecondsByTaskId.get(taskId) || 0;
+      const remaining = Math.max(
+        0,
+        task.targetSeconds - task.focusedSeconds - pendingSecs,
+      );
+
+      badge.textContent = this.formatRemaining(remaining);
+      badge.classList.toggle(
+        "is-ticking",
+        this.isTimerRunning &&
+          taskId === this.activeTickingTaskId &&
+          remaining > 0,
+      );
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Rendering
+  // ------------------------------------------------------------------------
 
   render() {
     const state = this.getState();
 
-    // Update filter tab indicators
     for (const tab of this.el.filters.querySelectorAll("[data-filter]")) {
       const isActive = tab.dataset.filter === this.currentFilter;
       tab.classList.toggle("is-active", isActive);
       tab.setAttribute("aria-selected", String(isActive));
     }
 
-    const filtered = state.tasks.filter((task) => {
-      if (this.currentFilter === "active") return !task.completed;
-      if (this.currentFilter === "completed") return task.completed;
-      return true;
-    });
+    const activeTasks = state.tasks.filter((t) => !t.completed);
+    const completedTasks = state.tasks.filter((t) => t.completed);
+
+    let visibleTasks = [];
+    if (this.currentFilter === "active") visibleTasks = activeTasks;
+    else if (this.currentFilter === "completed") visibleTasks = completedTasks;
+    else visibleTasks = [...activeTasks, ...completedTasks];
 
     this.el.list.innerHTML = "";
 
-    if (filtered.length === 0) {
+    if (visibleTasks.length === 0) {
       const empty = document.createElement("p");
       empty.className = "quest-empty";
       if (this.currentFilter === "completed") {
-        empty.textContent = "No completed quests yet.";
+        empty.textContent =
+          "No completed quests yet. Finish a quest timer to complete it.";
       } else if (state.tasks.length === 0) {
         empty.textContent =
-          "No quests yet. Add a study goal above or start an open session.";
+          "No quests yet. Add a quest with a target time or run an open focus session.";
       } else {
         empty.textContent = "All active quests are complete.";
       }
@@ -221,68 +395,64 @@ export class TaskManager {
     }
 
     const fragment = document.createDocumentFragment();
-    for (const task of filtered) {
+    let priorityRank = 0;
+
+    for (const task of visibleTasks) {
+      const isActive = !task.completed;
+      if (isActive) priorityRank += 1;
       fragment.appendChild(
-        this.buildQuestElement(task, state.selectedTaskId === task.id),
+        this.buildQuestRow(task, isActive ? priorityRank : null),
       );
     }
+
     this.el.list.appendChild(fragment);
   }
 
-  buildQuestElement(task, isSelected) {
-    const item = document.createElement("article");
-    item.className = `quest-item${isSelected ? " is-selected" : ""}${task.completed ? " is-completed" : ""}`;
+  buildQuestRow(task, priorityRank) {
+    const isTopPriority = priorityRank === 1;
+    const row = document.createElement("div");
+    row.className = `quest-row${isTopPriority ? " is-top-priority" : ""}${task.completed ? " is-completed" : ""}`;
+    row.dataset.taskId = task.id;
+    row.dataset.draggable = String(!task.completed);
+
+    const priorityEl = document.createElement("span");
+    priorityEl.className = "priority-label";
+    priorityEl.textContent = task.completed ? "Done" : `P${priorityRank}`;
+
+    const card = document.createElement("article");
+    card.className = "quest-card";
 
     const mult = getDifficultyMultiplier(task.difficulty);
     const multText = `${mult.toFixed(2).replace(/\.00$/, ".0")}x`;
     const diffLabel =
       task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1);
-    const loggedMins = Math.round(task.focusedMinutes || 0);
 
-    // Complete toggle button
-    const checkBtn = document.createElement("button");
-    checkBtn.type = "button";
-    checkBtn.className = "quest-check";
-    checkBtn.dataset.action = "toggle-complete";
-    checkBtn.dataset.taskId = task.id;
-    checkBtn.setAttribute(
-      "aria-label",
-      task.completed ? `Reopen ${task.title}` : `Mark ${task.title} completed`,
+    const pendingSecs = task.completed
+      ? 0
+      : this.livePendingSecondsByTaskId.get(task.id) || 0;
+    const displayRemaining = Math.max(
+      0,
+      task.targetSeconds - task.focusedSeconds - pendingSecs,
     );
-    if (task.completed) {
-      checkBtn.innerHTML = `
-                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-            `;
-    }
+    const isTicking =
+      !task.completed &&
+      this.isTimerRunning &&
+      task.id === this.activeTickingTaskId &&
+      displayRemaining > 0;
 
-    // Body (clickable to select for focus timer)
     const body = document.createElement("div");
     body.className = "quest-body";
-
-    const selectBtn = document.createElement("button");
-    selectBtn.type = "button";
-    selectBtn.className = "quest-select-btn";
-    selectBtn.dataset.action = "select";
-    selectBtn.dataset.taskId = task.id;
-    selectBtn.disabled = task.completed;
-    selectBtn.title = task.completed
-      ? "Completed quest"
-      : isSelected
-        ? "Deselect from timer"
-        : "Select for focus timer";
 
     const titleEl = document.createElement("div");
     titleEl.className = "quest-title";
     titleEl.textContent = task.title;
-    selectBtn.appendChild(titleEl);
+    body.appendChild(titleEl);
 
     if (task.description) {
       const descEl = document.createElement("p");
       descEl.className = "quest-desc";
       descEl.textContent = task.description;
-      selectBtn.appendChild(descEl);
+      body.appendChild(descEl);
     }
 
     const metaRow = document.createElement("div");
@@ -293,40 +463,49 @@ export class TaskManager {
     diffBadge.textContent = `${diffLabel} ${multText}`;
     metaRow.appendChild(diffBadge);
 
-    if (loggedMins > 0) {
-      const loggedEl = document.createElement("span");
-      loggedEl.className = "quest-logged";
-      loggedEl.textContent = `${loggedMins}m focused`;
-      metaRow.appendChild(loggedEl);
-    }
+    const targetMins = Math.round(task.targetSeconds / 60);
+    const focusedMins = Math.floor((task.focusedSeconds + pendingSecs) / 60);
+    const progressText = document.createElement("span");
+    progressText.className = "quest-progress-text";
+    progressText.textContent = task.completed
+      ? `${targetMins}m completed`
+      : `${Math.min(focusedMins, targetMins)} / ${targetMins}m`;
+    metaRow.appendChild(progressText);
 
-    if (isSelected) {
-      const selectedEl = document.createElement("span");
-      selectedEl.className = "quest-selected-tag";
-      selectedEl.textContent = "Linked to timer";
-      metaRow.appendChild(selectedEl);
-    }
+    body.appendChild(metaRow);
 
-    selectBtn.appendChild(metaRow);
-    body.appendChild(selectBtn);
+    const right = document.createElement("div");
+    right.className = "quest-right";
 
-    // Edit & Delete actions
+    const remainingBadge = document.createElement("span");
+    remainingBadge.className = `quest-remaining${task.completed ? " is-done" : ""}${isTicking ? " is-ticking" : ""}`;
+    remainingBadge.title = task.completed
+      ? "Quest completed"
+      : "Remaining study time";
+    remainingBadge.textContent = task.completed
+      ? "00:00"
+      : this.formatRemaining(displayRemaining);
+    right.appendChild(remainingBadge);
+
     const actions = document.createElement("div");
     actions.className = "quest-actions";
 
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "quest-icon-btn";
-    editBtn.dataset.action = "edit";
-    editBtn.dataset.taskId = task.id;
-    editBtn.title = "Edit quest";
-    editBtn.setAttribute("aria-label", `Edit ${task.title}`);
-    editBtn.innerHTML = `
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-            </svg>
-        `;
+    if (!task.completed) {
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "quest-icon-btn";
+      editBtn.dataset.action = "edit";
+      editBtn.dataset.taskId = task.id;
+      editBtn.title = "Edit quest";
+      editBtn.setAttribute("aria-label", `Edit ${task.title}`);
+      editBtn.innerHTML = `
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+            `;
+      actions.appendChild(editBtn);
+    }
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -343,14 +522,46 @@ export class TaskManager {
                 <path d="M14 11v6"></path>
             </svg>
         `;
-
-    actions.appendChild(editBtn);
     actions.appendChild(delBtn);
+    right.appendChild(actions);
 
-    item.appendChild(checkBtn);
-    item.appendChild(body);
-    item.appendChild(actions);
+    if (!task.completed) {
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "drag-handle";
+      handle.title = "Drag to reorder priority";
+      handle.setAttribute("aria-label", `Reorder ${task.title}`);
+      handle.innerHTML = `
+                <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true">
+                    <circle cx="5.5" cy="3.5" r="1.3"></circle>
+                    <circle cx="10.5" cy="3.5" r="1.3"></circle>
+                    <circle cx="5.5" cy="8" r="1.3"></circle>
+                    <circle cx="10.5" cy="8" r="1.3"></circle>
+                    <circle cx="5.5" cy="12.5" r="1.3"></circle>
+                    <circle cx="10.5" cy="12.5" r="1.3"></circle>
+                </svg>
+            `;
+      right.appendChild(handle);
+    }
 
-    return item;
+    card.appendChild(body);
+    card.appendChild(right);
+
+    row.appendChild(priorityEl);
+    row.appendChild(card);
+
+    return row;
+  }
+
+  formatRemaining(totalSeconds) {
+    const safe = Math.max(0, Math.ceil(totalSeconds));
+    const hours = Math.floor(safe / 3600);
+    const minutes = Math.floor((safe % 3600) / 60);
+    const seconds = safe % 60;
+
+    if (hours > 0) {
+      return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+    return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   }
 }

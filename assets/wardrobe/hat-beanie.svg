@@ -1,0 +1,9 @@
+<svg viewBox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+    <path d="M77 78 C79 44 100 38 120 38 C140 38 161 44 163 78 Z" fill="#2c5b4c" />
+    <rect x="74" y="68" width="92" height="14" rx="5" fill="#23493d" />
+    <line x1="90" y1="69" x2="90" y2="81" stroke="#397260" stroke-width="1.5" />
+    <line x1="105" y1="69" x2="105" y2="81" stroke="#397260" stroke-width="1.5" />
+    <line x1="120" y1="69" x2="120" y2="81" stroke="#397260" stroke-width="1.5" />
+    <line x1="135" y1="69" x2="135" y2="81" stroke="#397260" stroke-width="1.5" />
+    <line x1="150" y1="69" x2="150" y2="81" stroke="#397260" stroke-width="1.5" />
+</svg>
