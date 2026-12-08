@@ -15,7 +15,7 @@ export const GAME_BALANCE = {
     epic: 2.0,
   },
 
-  baseLevelXP: 150,
+  baseLevelXP: 5,
   levelExponent: 1.45,
 
   rankTitles: [
