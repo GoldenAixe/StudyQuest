@@ -4,7 +4,7 @@
 
 export const GAME_BALANCE = {
   xpPerMinute: 10,
-  minFocusSecondsForXP: 1, // Set lower (e.g., 5) while testing
+  minFocusSecondsForXP: 60, // Set lower (e.g., 5) while testing
   maxSingleSessionMinutes: 480,
 
   defaultMultiplier: 0.75,
@@ -16,7 +16,7 @@ export const GAME_BALANCE = {
     epic: 2.0,
   },
 
-  baseLevelXP: 0.5,
+  baseLevelXP: 150,
   levelExponent: 1.45,
 
   rankTitles: [
