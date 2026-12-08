@@ -63,7 +63,7 @@ Because StudyQuest uses native ES modules (`import` / `export`), serve it over a
 1. Clone the repository:
 
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/StudyQuest.git
+git clone [https://github.com/](https://github.com/)GoldenAixe/StudyQuest.git
 cd StudyQuest
 ```
 
