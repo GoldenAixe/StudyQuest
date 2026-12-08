@@ -4,10 +4,11 @@
 
 export const GAME_BALANCE = {
   xpPerMinute: 10,
-  minFocusSecondsForXP: 60, // Set lower (e.g., 5) while testing
+  minFocusSecondsForXP: 1, // Set lower (e.g., 5) while testing
   maxSingleSessionMinutes: 480,
 
-  defaultMultiplier: 1.0,
+  defaultMultiplier: 0.75,
+  questCompletionBonusRate: 0.2,
   difficultyMultipliers: {
     easy: 1.0,
     medium: 1.25,
@@ -15,7 +16,7 @@ export const GAME_BALANCE = {
     epic: 2.0,
   },
 
-  baseLevelXP: 5,
+  baseLevelXP: 0.5,
   levelExponent: 1.45,
 
   rankTitles: [
@@ -402,6 +403,19 @@ export function calculateFocusEXP(elapsedSeconds, difficulty = null) {
   const actualMinutes = cappedSeconds / 60;
   const multiplier = getDifficultyMultiplier(difficulty);
   return Math.round(actualMinutes * GAME_BALANCE.xpPerMinute * multiplier);
+}
+
+export function calculateQuestCompletionBonus(
+  targetSeconds,
+  difficulty = "easy",
+) {
+  const safeSeconds = Math.max(0, Number(targetSeconds) || 0);
+  if (safeSeconds <= 0) return 0;
+
+  const multiplier = getDifficultyMultiplier(difficulty);
+  const fullQuestEXP =
+    (safeSeconds / 60) * GAME_BALANCE.xpPerMinute * multiplier;
+  return Math.round(fullQuestEXP * GAME_BALANCE.questCompletionBonusRate);
 }
 
 export function getEXPRequiredForLevel(level) {

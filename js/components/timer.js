@@ -872,12 +872,17 @@ export class StudyTimer {
       const mult = getDifficultyMultiplier(task.difficulty);
       this.el.activeQuestTitle.textContent = task.title;
       this.el.activeQuestTitle.classList.remove("is-unlinked");
-      this.el.activeQuestMult.textContent = `${mult.toFixed(2).replace(/\.00$/, ".0")}x EXP`;
+      this.el.activeQuestMult.textContent = `${this.formatMultiplier(mult)}x EXP`;
     } else {
+      const openMult = getDifficultyMultiplier(null);
       this.el.activeQuestTitle.textContent = "Open Study Session";
       this.el.activeQuestTitle.classList.add("is-unlinked");
-      this.el.activeQuestMult.textContent = "1.0x EXP";
+      this.el.activeQuestMult.textContent = `${this.formatMultiplier(openMult)}x EXP`;
     }
+  }
+
+  formatMultiplier(mult) {
+    return Number.isInteger(mult) ? mult.toFixed(1) : String(mult);
   }
 
   getPhaseDisplayName(cfg) {

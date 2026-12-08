@@ -9,6 +9,7 @@ import {
   DEFAULT_EQUIPPED_COSMETICS,
   GAME_BALANCE,
   calculateFocusEXP,
+  calculateQuestCompletionBonus,
   evaluateUnlocks,
   getCosmeticById,
   getCosmeticRequirementLabel,
@@ -26,6 +27,7 @@ let activeWardrobeCategory = "all";
 let previewItemId = null;
 let hasUnseenUnlock = false;
 let pendingSwitchHandlers = null;
+let isSanctuaryMode = false;
 
 const dom = {
   navDesk: document.getElementById("nav-desk"),
@@ -41,6 +43,9 @@ const dom = {
   headerExpBar: document.getElementById("header-exp-progressbar"),
   btnSoundToggle: document.getElementById("btn-sound-toggle"),
   btnThemeToggle: document.getElementById("btn-theme-toggle"),
+  btnThemeToggle: document.getElementById("btn-theme-toggle"),
+  btnSanctuaryToggle: document.getElementById("btn-sanctuary-toggle"),
+  btnExitSanctuary: document.getElementById("btn-exit-sanctuary"),
 
   deskAvatarBtn: document.getElementById("desk-avatar-btn"),
   deskAvatarStage: document.getElementById("desk-avatar-stage"),
@@ -161,10 +166,15 @@ function handleQuestCompletedLive({ taskId, elapsedSeconds }) {
   if (!targetTask) return;
 
   const previousProgress = getLevelProgress(appState.player.totalEXP);
-  const earnedEXP = calculateSegmentEXP(elapsedSeconds, targetTask.difficulty);
+  const focusEXP = calculateSegmentEXP(elapsedSeconds, targetTask.difficulty);
+  const bonusEXP = calculateQuestCompletionBonus(
+    targetTask.targetSeconds,
+    targetTask.difficulty,
+  );
+  const totalAwarded = focusEXP + bonusEXP;
   const focusedMinutes = Math.round((elapsedSeconds / 60) * 10) / 10;
 
-  appState.player.totalEXP += earnedEXP;
+  appState.player.totalEXP += totalAwarded;
   appState.player.totalFocusMinutes =
     Math.round((appState.player.totalFocusMinutes + focusedMinutes) * 10) / 10;
 
@@ -186,10 +196,8 @@ function handleQuestCompletedLive({ taskId, elapsedSeconds }) {
 
   const nextP1 = getActiveTask();
   showToast({
-    title: `Quest Completed — ${targetTask.title} (+${earnedEXP.toLocaleString()} EXP)`,
-    desc: nextP1
-      ? `Up next as P1: ${nextP1.title}`
-      : "All active quests are done!",
+    title: `Quest Completed — ${targetTask.title}`,
+    desc: `+${focusEXP.toLocaleString()} EXP + ${bonusEXP.toLocaleString()} finish bonus${nextP1 ? ` · Next P1: ${nextP1.title}` : ""}`,
     tone: "levelup",
   });
 }
@@ -204,8 +212,9 @@ function handleCreditFocusSession({ sessionId, segments = [] }) {
 
   const previousProgress = getLevelProgress(appState.player.totalEXP);
   let totalEarnedEXP = 0;
+  let totalBonusEXP = 0;
   let totalCreditedSeconds = 0;
-  const completedTitles = [];
+  const completedQuests = [];
   const creditedTaskLabels = [];
 
   for (const seg of segments) {
@@ -226,7 +235,14 @@ function handleCreditFocusSession({ sessionId, segments = [] }) {
             (t.focusedSeconds || 0) + seg.seconds,
           );
           const isNowComplete = nextFocused >= t.targetSeconds;
-          if (isNowComplete) completedTitles.push(t.title);
+          if (isNowComplete) {
+            const bonusEXP = calculateQuestCompletionBonus(
+              t.targetSeconds,
+              t.difficulty,
+            );
+            totalBonusEXP += bonusEXP;
+            completedQuests.push({ title: t.title, bonusEXP });
+          }
           return {
             ...t,
             focusedSeconds: nextFocused,
@@ -242,7 +258,7 @@ function handleCreditFocusSession({ sessionId, segments = [] }) {
   const focusedMinutes = Math.round((totalCreditedSeconds / 60) * 10) / 10;
 
   appState.sessionMeta.creditedSessionIds.push(sessionId);
-  appState.player.totalEXP += totalEarnedEXP;
+  appState.player.totalEXP += totalEarnedEXP + totalBonusEXP;
   appState.player.totalFocusMinutes =
     Math.round((appState.player.totalFocusMinutes + focusedMinutes) * 10) / 10;
   appState.player.completedSessions += 1;
@@ -266,7 +282,7 @@ function handleCreditFocusSession({ sessionId, segments = [] }) {
         ? `${minsDisplay} on "${uniqueTitles[0]}"`
         : uniqueTitles.length > 1
           ? `${minsDisplay} across ${uniqueTitles.length} quests`
-          : `${minsDisplay} focused study`;
+          : `${minsDisplay} open study (${GAME_BALANCE.defaultMultiplier}x)`;
 
     showToast({
       title: `+${totalEarnedEXP.toLocaleString()} EXP earned`,
@@ -274,10 +290,10 @@ function handleCreditFocusSession({ sessionId, segments = [] }) {
     });
   }
 
-  for (const title of completedTitles) {
+  for (const quest of completedQuests) {
     const nextP1 = getActiveTask();
     showToast({
-      title: `Quest Completed — ${title}`,
+      title: `Quest Completed — ${quest.title} (+${quest.bonusEXP.toLocaleString()} bonus EXP)`,
       desc: nextP1
         ? `Up next as P1: ${nextP1.title}`
         : "All active quests are done!",
@@ -359,6 +375,70 @@ function applyTheme() {
   dom.btnThemeToggle.querySelector(".icon-theme-sun").hidden = !isDark;
 }
 
+function setSanctuaryState(active) {
+  isSanctuaryMode = Boolean(active);
+
+  if (isSanctuaryMode) {
+    if (activeView !== "desk") {
+      switchView("desk");
+    }
+    document.documentElement.dataset.sanctuary = "true";
+  } else {
+    delete document.documentElement.dataset.sanctuary;
+  }
+
+  dom.btnExitSanctuary.hidden = !isSanctuaryMode;
+  dom.btnSanctuaryToggle.setAttribute("aria-pressed", String(isSanctuaryMode));
+  dom.btnSanctuaryToggle.title = isSanctuaryMode
+    ? "Exit Sanctuary Mode"
+    : "Enter Sanctuary Mode";
+  dom.btnSanctuaryToggle.querySelector(".icon-sanctuary-enter").hidden =
+    isSanctuaryMode;
+  dom.btnSanctuaryToggle.querySelector(".icon-sanctuary-exit").hidden =
+    !isSanctuaryMode;
+}
+
+async function enterSanctuaryMode() {
+  setSanctuaryState(true);
+
+  const rootEl = document.documentElement;
+  const requestFS = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+  if (
+    requestFS &&
+    !document.fullscreenElement &&
+    !document.webkitFullscreenElement
+  ) {
+    try {
+      await requestFS.call(rootEl);
+    } catch {
+      // Keep full-viewport Sanctuary Mode active if iframe/browser blocks native fullscreen
+    }
+  }
+}
+
+async function exitSanctuaryMode() {
+  setSanctuaryState(false);
+
+  const exitFS = document.exitFullscreen || document.webkitExitFullscreen;
+  if (
+    exitFS &&
+    (document.fullscreenElement || document.webkitFullscreenElement)
+  ) {
+    try {
+      await exitFS.call(document);
+    } catch {
+      // Ignore if fullscreen was already exited
+    }
+  }
+}
+
+function toggleSanctuaryMode() {
+  if (isSanctuaryMode) {
+    exitSanctuaryMode();
+  } else {
+    enterSanctuaryMode();
+  }
+}
 // ============================================================================
 // WARDROBE SYSTEM
 // ============================================================================
@@ -372,6 +452,44 @@ function getEffectiveWardrobeEquipped() {
     }
   }
   return base;
+}
+function renderCosmeticThumbnail(item, isUnlocked) {
+  let mediaHTML = "";
+
+  if (item.thumbnail) {
+    // Optional standalone thumbnail photo (e.g., PNG/JPG)
+    mediaHTML = `<img class="cosmetic-thumb-img" src="${item.thumbnail}" alt="" draggable="false">`;
+  } else if (!item.asset) {
+    // "None" / "Clear Desk" options
+    mediaHTML = `
+            <svg class="cosmetic-none-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="5.6" y1="5.6" x2="18.4" y2="18.4"></line>
+            </svg>
+        `;
+  } else if (item.category === "background") {
+    // Show the full background image cleanly
+    mediaHTML = `<img class="cosmetic-thumb-img" src="${item.asset}" alt="" draggable="false">`;
+  } else {
+    // Show wearable / desk items cleanly on the neutral base character
+    mediaHTML = renderCharacterSVG({
+      ...DEFAULT_EQUIPPED_COSMETICS,
+      [item.category]: item.id,
+    });
+  }
+
+  const lockBadge = !isUnlocked
+    ? `
+            <span class="cosmetic-lock-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+            </span>
+        `
+    : "";
+
+  return `${mediaHTML}${lockBadge}`;
 }
 
 function renderWardrobe() {
@@ -468,16 +586,8 @@ function renderWardrobe() {
     top.className = "cosmetic-top";
 
     const swatch = document.createElement("div");
-    swatch.className = "cosmetic-swatch";
-    swatch.style.backgroundColor = item.swatch;
-    if (!isUnlocked) {
-      swatch.innerHTML = `
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fbf9f5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-            `;
-    }
+    swatch.className = `cosmetic-swatch${!isUnlocked ? " is-locked-thumb" : ""}`;
+    swatch.innerHTML = renderCosmeticThumbnail(item, isUnlocked);
 
     const info = document.createElement("div");
     info.className = "cosmetic-info";
@@ -713,6 +823,20 @@ function bindAppEvents() {
     applyTheme();
   });
 
+  dom.btnSanctuaryToggle.addEventListener("click", toggleSanctuaryMode);
+  dom.btnExitSanctuary.addEventListener("click", exitSanctuaryMode);
+
+  const handleFullscreenChange = () => {
+    const inNativeFullscreen = Boolean(
+      document.fullscreenElement || document.webkitFullscreenElement,
+    );
+    if (!inNativeFullscreen && isSanctuaryMode) {
+      setSanctuaryState(false);
+    }
+  };
+  document.addEventListener("fullscreenchange", handleFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+
   dom.wardrobeCategories.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-category]");
     if (!tab) return;
@@ -771,8 +895,11 @@ function bindAppEvents() {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !dom.switchModal.hidden) {
+    if (event.key !== "Escape") return;
+    if (!dom.switchModal.hidden) {
       closeSwitchModal();
+    } else if (isSanctuaryMode) {
+      exitSanctuaryMode();
     }
   });
 }
